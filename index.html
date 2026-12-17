@@ -12,19 +12,26 @@
       --muted: #94a3b8; --accent: #38bdf8; --ok: #22c55e; --warn: #f59e0b;
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding: 14px; padding-bottom: 40px; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 14px; padding-bottom: 50px; }
     h1 { font-size: 1.3rem; margin: 0 0 12px; display: flex; align-items: center; justify-content: space-between; }
-    .config-box { background: var(--card); padding: 12px; border-radius: 12px; margin-bottom: 14px; }
-    input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: white; margin: 6px 0; }
+    .box { background: var(--card); padding: 12px; border-radius: 12px; margin-bottom: 12px; border: 1px solid #334155; }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+    input, textarea {
+      width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #334155;
+      background: #0f172a; color: white; margin-bottom: 8px; font-size: 0.9rem;
+    }
+    textarea { min-height: 58px; resize: vertical; }
     button { background: var(--accent); color: #0f172a; border: none; padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; width: 100%; }
-    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
-    .tab { background: var(--card); color: var(--muted); padding: 10px; border-radius: 10px; text-align: center; font-weight: 600; cursor: pointer; border: 1px solid transparent; }
+    button.secondary { background: #334155; color: var(--text); margin-top: 8px; font-size: 0.85rem; padding: 8px; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .tab { background: var(--card); color: var(--muted); padding: 10px; border-radius: 10px; text-align: center; font-weight: 600; cursor: pointer; border: 1px solid #334155; }
     .tab.active { background: #1d4ed8; color: white; border-color: var(--accent); }
     .status { font-size: 0.85rem; color: var(--muted); margin-bottom: 10px; text-align: center; }
     .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 10px; border: 1px solid #334155; }
+    .card.priority { border-color: var(--warn); box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25); }
+    .badge { background: rgba(245, 158, 11, 0.18); color: var(--warn); font-size: 0.7rem; padding: 2px 7px; border-radius: 999px; font-weight: 700; margin-left: 6px; }
     .league { font-size: 0.75rem; color: var(--accent); font-weight: 700; margin-bottom: 6px; display: flex; justify-content: space-between; }
-    .teams { font-size: 1rem; font-weight: 700; margin-bottom: 8px; }
-    .pred-btn { background: #334155; color: var(--text); margin-top: 8px; font-size: 0.85rem; padding: 8px; }
+    .teams { font-size: 1rem; font-weight: 700; margin-bottom: 6px; }
     .analysis { margin-top: 10px; padding: 10px; background: #0f172a; border-radius: 8px; font-size: 0.85rem; line-height: 1.5; border-left: 3px solid var(--ok); }
     .note { font-size: 0.75rem; color: var(--warn); margin-top: 6px; }
   </style>
@@ -33,10 +40,18 @@
 
   <h1>⚡ SportAI Live <span style="font-size:0.75rem;color:var(--muted)" id="todayDate"></span></h1>
 
-  <div class="config-box">
-    <div style="font-size:0.8rem;color:var(--muted)">Clé API-Sports (enregistrée localement sur l'appareil) :</div>
-    <input type="password" id="apiKeyInput" value="32ba553b20d82930be633908c8ff7a10" placeholder="Collez votre clé x-apisports-key ici..." />
+  <div class="box">
+    <label>Clé API-Sports (enregistrée sur l'appareil)</label>
+    <input type="password" id="apiKeyInput" value="32ba553b20d82930be633908c8ff7a10" placeholder="Clé x-apisports-key..." />
     <button onclick="saveKeyAndLoad()">Enregistrer & Charger les matchs du jour</button>
+  </div>
+
+  <div class="box">
+    <label>Rechercher une équipe ou compétition</label>
+    <input type="text" id="searchInput" placeholder="Ex. Sabah, Qarabag, Ittihad, Hilal, Sydney, Ilves..." oninput="renderMatches()" />
+
+    <label>Rencontres prioritaires à mettre en avant (séparées par virgule ou retour à la ligne)</label>
+    <textarea id="priorityInput" placeholder="Ex. Sabah, Qarabag, Riyadh, Ittihad, Hilal, Sydney, Ilves" oninput="savePrioritiesAndRender()"></textarea>
   </div>
 
   <div class="tabs">
@@ -51,12 +66,17 @@
   <script>
     const TODAY = new Date().toISOString().split('T')[0];
     document.getElementById('todayDate').textContent = TODAY;
+
     let currentSport = 'football';
+    let allMatches = [];
     let apiKey = localStorage.getItem('sportai_api_key') || document.getElementById('apiKeyInput').value.trim();
     if (apiKey) {
       localStorage.setItem('sportai_api_key', apiKey);
       document.getElementById('apiKeyInput').value = apiKey;
     }
+
+    const savedPriorities = localStorage.getItem('sportai_priorities') || '';
+    document.getElementById('priorityInput').value = savedPriorities;
 
     const ENDPOINTS = {
       football: {
@@ -98,6 +118,20 @@
       }
     };
 
+    function normalize(str) {
+      return (str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    }
+
+    function getPriorityTerms() {
+      const raw = document.getElementById('priorityInput').value || '';
+      return raw.split(/[\n,]+/).map(s => normalize(s)).filter(Boolean);
+    }
+
+    function savePrioritiesAndRender() {
+      localStorage.setItem('sportai_priorities', document.getElementById('priorityInput').value);
+      renderMatches();
+    }
+
     function saveKeyAndLoad() {
       apiKey = document.getElementById('apiKeyInput').value.trim();
       if (!apiKey) return alert('Veuillez saisir une clé API-Sports.');
@@ -110,6 +144,56 @@
       document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
       el.classList.add('active');
       if (apiKey) loadMatches();
+    }
+
+    function isPriorityMatch(m, terms) {
+      if (!terms.length) return false;
+      const hay = normalize(`${m.home} ${m.away} ${m.league}`);
+      return terms.some(t => hay.includes(t));
+    }
+
+    function renderMatches() {
+      const status = document.getElementById('status');
+      const list = document.getElementById('matchesList');
+      const q = normalize(document.getElementById('searchInput').value);
+      const terms = getPriorityTerms();
+
+      const filtered = allMatches.filter(m => {
+        if (!q) return true;
+        return normalize(`${m.home} ${m.away} ${m.league} ${m.time}`).includes(q);
+      });
+
+      const sorted = [...filtered].sort((a, b) => {
+        const pa = isPriorityMatch(a, terms) ? 0 : 1;
+        const pb = isPriorityMatch(b, terms) ? 0 : 1;
+        return pa - pb;
+      });
+
+      list.innerHTML = '';
+      if (sorted.length === 0) {
+        status.textContent = 'Aucune rencontre correspondante pour ce filtre.';
+        return;
+      }
+
+      status.textContent = `${sorted.length} rencontre(s) affichée(s) sur ${allMatches.length} (${currentSport}, ${TODAY}).`;
+
+      sorted.slice(0, 50).forEach(m => {
+        const prio = isPriorityMatch(m, terms);
+        const card = document.createElement('div');
+        card.className = 'card' + (prio ? ' priority' : '');
+        card.innerHTML = `
+          <div class="league">
+            <span>${m.league}${prio ? '<span class="badge">PRIORITÉ</span>' : ''}</span>
+            <span>${m.time}</span>
+          </div>
+          <div class="teams">${m.home} vs ${m.away}</div>
+          <button class="secondary" onclick='analyzeMatch(this, ${JSON.stringify(m).replace(/'/g, "&apos;")})'>
+            Analyser la rencontre
+          </button>
+          <div class="analysis-slot"></div>
+        `;
+        list.appendChild(card);
+      });
     }
 
     async function loadMatches() {
@@ -130,27 +214,8 @@
           return;
         }
 
-        const matches = cfg.parse(data);
-        if (matches.length === 0) {
-          status.textContent = 'Aucune rencontre à venir trouvée pour cette date.';
-          return;
-        }
-
-        status.textContent = `${matches.length} rencontre(s) à venir aujourd'hui (${TODAY}).`;
-
-        matches.slice(0, 40).forEach(m => {
-          const card = document.createElement('div');
-          card.className = 'card';
-          card.innerHTML = `
-            <div class="league"><span>${m.league}</span><span>${m.time}</span></div>
-            <div class="teams">${m.home} vs ${m.away}</div>
-            <button class="pred-btn" onclick='analyzeMatch(this, ${JSON.stringify(m).replace(/'/g, "&apos;")})'>
-              Analyser la rencontre
-            </button>
-            <div class="analysis-slot"></div>
-          `;
-          list.appendChild(card);
-        });
+        allMatches = cfg.parse(data);
+        renderMatches();
       } catch (e) {
         status.textContent = 'Erreur réseau lors de la requête API.';
       }
@@ -165,7 +230,7 @@
           <div class="analysis">
             <strong>${match.home} vs ${match.away}</strong><br>
             Match programmé à ${match.time}.
-            <div class="note">Pour le basket et le hockey, l'endpoint /predictions n'est pas identique à celui du football sur API-Sports ; il faut interroger les statistiques d'équipes/joueurs correspondantes.</div>
+            <div class="note">Pour le basket et le hockey, l'endpoint /predictions n'est pas identique à celui du football sur API-Sports.</div>
           </div>`;
         return;
       }
@@ -187,7 +252,6 @@
             • ${match.home} : <b>${p.percent?.home || '—'}</b><br>
             • Nul : <b>${p.percent?.draw || '—'}</b><br>
             • ${match.away} : <b>${p.percent?.away || '—'}</b>
-            <div class="note">Les statistiques détaillées de buteurs et passeurs décisifs nécessitent un traitement côté serveur/script (ex. Python) avec agrégation des stats joueurs.</div>
           </div>`;
       } catch (e) {
         slot.innerHTML = '<div class="analysis">Erreur lors de la récupération des données du match.</div>';
