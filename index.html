@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SportAI Live - Foot, Basket, Hockey</title>
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --text: #f8fafc;
+      --muted: #94a3b8; --accent: #38bdf8; --ok: #22c55e; --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 14px; padding-bottom: 40px; }
+    h1 { font-size: 1.3rem; margin: 0 0 12px; display: flex; align-items: center; justify-content: space-between; }
+    .config-box { background: var(--card); padding: 12px; border-radius: 12px; margin-bottom: 14px; }
+    input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: white; margin: 6px 0; }
+    button { background: var(--accent); color: #0f172a; border: none; padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; width: 100%; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .tab { background: var(--card); color: var(--muted); padding: 10px; border-radius: 10px; text-align: center; font-weight: 600; cursor: pointer; border: 1px solid transparent; }
+    .tab.active { background: #1d4ed8; color: white; border-color: var(--accent); }
+    .status { font-size: 0.85rem; color: var(--muted); margin-bottom: 10px; text-align: center; }
+    .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 10px; border: 1px solid #334155; }
+    .league { font-size: 0.75rem; color: var(--accent); font-weight: 700; margin-bottom: 6px; display: flex; justify-content: space-between; }
+    .teams { font-size: 1rem; font-weight: 700; margin-bottom: 8px; }
+    .pred-btn { background: #334155; color: var(--text); margin-top: 8px; font-size: 0.85rem; padding: 8px; }
+    .analysis { margin-top: 10px; padding: 10px; background: #0f172a; border-radius: 8px; font-size: 0.85rem; line-height: 1.5; border-left: 3px solid var(--ok); }
+    .note { font-size: 0.75rem; color: var(--warn); margin-top: 6px; }
+  </style>
+</head>
+<body>
+
+  <h1>⚡ SportAI Live <span style="font-size:0.75rem;color:var(--muted)" id="todayDate"></span></h1>
+
+  <div class="config-box">
+    <div style="font-size:0.8rem;color:var(--muted)">Clé API-Sports (enregistrée localement sur l'appareil) :</div>
+    <input type="password" id="apiKeyInput" value="32ba553b20d82930be633908c8ff7a10" placeholder="Collez votre clé x-apisports-key ici..." />
+    <button onclick="saveKeyAndLoad()">Enregistrer & Charger les matchs du jour</button>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-sport="football" onclick="switchSport('football', this)">⚽ Foot</div>
+    <div class="tab" data-sport="basketball" onclick="switchSport('basketball', this)">🏀 Basket</div>
+    <div class="tab" data-sport="hockey" onclick="switchSport('hockey', this)">🏒 Hockey</div>
+  </div>
+
+  <div class="status" id="status">Initialisation...</div>
+  <div id="matchesList"></div>
+
+  <script>
+    const TODAY = new Date().toISOString().split('T')[0];
+    document.getElementById('todayDate').textContent = TODAY;
+    let currentSport = 'football';
+    let apiKey = localStorage.getItem('sportai_api_key') || document.getElementById('apiKeyInput').value.trim();
+    if (apiKey) {
+      localStorage.setItem('sportai_api_key', apiKey);
+      document.getElementById('apiKeyInput').value = apiKey;
+    }
+
+    const ENDPOINTS = {
+      football: {
+        base: 'https://v3.football.api-sports.io',
+        fixtures: `/fixtures?date=${TODAY}&status=NS`,
+        parse: (d) => (d.response || []).map(m => ({
+          id: m.fixture.id,
+          league: m.league.name,
+          home: m.teams.home.name,
+          away: m.teams.away.name,
+          time: new Date(m.fixture.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+        }))
+      },
+      basketball: {
+        base: 'https://v1.basketball.api-sports.io',
+        fixtures: `/games?date=${TODAY}`,
+        parse: (d) => (d.response || [])
+          .filter(m => m.status && m.status.short === 'NS')
+          .map(m => ({
+            id: m.id,
+            league: m.league.name,
+            home: m.teams.home.name,
+            away: m.teams.away.name,
+            time: new Date(m.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+          }))
+      },
+      hockey: {
+        base: 'https://v1.hockey.api-sports.io',
+        fixtures: `/games?date=${TODAY}`,
+        parse: (d) => (d.response || [])
+          .filter(m => m.status && m.status.short === 'NS')
+          .map(m => ({
+            id: m.id,
+            league: m.league.name,
+            home: m.teams.home.name,
+            away: m.teams.away.name,
+            time: new Date(m.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+          }))
+      }
+    };
+
+    function saveKeyAndLoad() {
+      apiKey = document.getElementById('apiKeyInput').value.trim();
+      if (!apiKey) return alert('Veuillez saisir une clé API-Sports.');
+      localStorage.setItem('sportai_api_key', apiKey);
+      loadMatches();
+    }
+
+    function switchSport(sport, el) {
+      currentSport = sport;
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      el.classList.add('active');
+      if (apiKey) loadMatches();
+    }
+
+    async function loadMatches() {
+      const status = document.getElementById('status');
+      const list = document.getElementById('matchesList');
+      status.textContent = `Chargement des rencontres (${currentSport})...`;
+      list.innerHTML = '';
+
+      const cfg = ENDPOINTS[currentSport];
+      try {
+        const res = await fetch(cfg.base + cfg.fixtures, {
+          headers: { 'x-apisports-key': apiKey }
+        });
+        const data = await res.json();
+
+        if (data.errors && Object.keys(data.errors).length > 0) {
+          status.textContent = 'Erreur API : ' + JSON.stringify(data.errors);
+          return;
+        }
+
+        const matches = cfg.parse(data);
+        if (matches.length === 0) {
+          status.textContent = 'Aucune rencontre à venir trouvée pour cette date.';
+          return;
+        }
+
+        status.textContent = `${matches.length} rencontre(s) à venir aujourd'hui (${TODAY}).`;
+
+        matches.slice(0, 40).forEach(m => {
+          const card = document.createElement('div');
+          card.className = 'card';
+          card.innerHTML = `
+            <div class="league"><span>${m.league}</span><span>${m.time}</span></div>
+            <div class="teams">${m.home} vs ${m.away}</div>
+            <button class="pred-btn" onclick='analyzeMatch(this, ${JSON.stringify(m).replace(/'/g, "&apos;")})'>
+              Analyser la rencontre
+            </button>
+            <div class="analysis-slot"></div>
+          `;
+          list.appendChild(card);
+        });
+      } catch (e) {
+        status.textContent = 'Erreur réseau lors de la requête API.';
+      }
+    }
+
+    async function analyzeMatch(btn, match) {
+      const slot = btn.nextElementSibling;
+      slot.innerHTML = '<div class="analysis">Récupération des données de la rencontre...</div>';
+
+      if (currentSport !== 'football') {
+        slot.innerHTML = `
+          <div class="analysis">
+            <strong>${match.home} vs ${match.away}</strong><br>
+            Match programmé à ${match.time}.
+            <div class="note">Pour le basket et le hockey, l'endpoint /predictions n'est pas identique à celui du football sur API-Sports ; il faut interroger les statistiques d'équipes/joueurs correspondantes.</div>
+          </div>`;
+        return;
+      }
+
+      try {
+        const res = await fetch(`${ENDPOINTS.football.base}/predictions?fixture=${match.id}`, {
+          headers: { 'x-apisports-key': apiKey }
+        });
+        const data = await res.json();
+        const p = data.response?.[0]?.predictions;
+        if (!p) {
+          slot.innerHTML = '<div class="analysis">Aucune donnée de prédiction retournée par l’API pour ce match.</div>';
+          return;
+        }
+        slot.innerHTML = `
+          <div class="analysis">
+            <strong>Indication :</strong> ${p.advice || 'Non fournie'}<br>
+            <strong>Probabilités :</strong><br>
+            • ${match.home} : <b>${p.percent?.home || '—'}</b><br>
+            • Nul : <b>${p.percent?.draw || '—'}</b><br>
+            • ${match.away} : <b>${p.percent?.away || '—'}</b>
+            <div class="note">Les statistiques détaillées de buteurs et passeurs décisifs nécessitent un traitement côté serveur/script (ex. Python) avec agrégation des stats joueurs.</div>
+          </div>`;
+      } catch (e) {
+        slot.innerHTML = '<div class="analysis">Erreur lors de la récupération des données du match.</div>';
+      }
+    }
+
+    if (apiKey) loadMatches();
+  </script>
+</body>
+</html>
