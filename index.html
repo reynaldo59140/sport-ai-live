@@ -399,3 +399,248 @@
   </script>
 </body>
 </html>
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SportAI Live - Consensus 7 Sites</title>
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --text: #f8fafc;
+      --muted: #94a3b8; --accent: #38bdf8; --ok: #22c55e; --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 14px; padding-bottom: 64px; }
+    h1 { font-size: 1.25rem; margin: 0 0 12px; display: flex; align-items: center; justify-content: space-between; }
+    .box { background: var(--card); padding: 12px; border-radius: 12px; margin-bottom: 12px; border: 1px solid #334155; }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+    input, select {
+      width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid #334155;
+      background: #0f172a; color: white; margin-bottom: 8px; font-size: 0.88rem;
+    }
+    .sources-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .sources-links a {
+      font-size: 0.75rem; color: var(--accent); background: #0f172a; border: 1px solid #334155;
+      padding: 5px 8px; border-radius: 999px; text-decoration: none; font-weight: 600;
+    }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .tab { background: var(--card); color: var(--muted); padding: 10px; border-radius: 10px; text-align: center; font-weight: 600; cursor: pointer; border: 1px solid #334155; }
+    .tab.active { background: #1d4ed8; color: white; border-color: var(--accent); }
+    .status { font-size: 0.85rem; color: var(--muted); margin-bottom: 10px; text-align: center; }
+    .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 10px; border: 1px solid #334155; }
+    .league { font-size: 0.75rem; color: var(--accent); font-weight: 700; margin-bottom: 6px; display: flex; justify-content: space-between; }
+    .teams { font-size: 1rem; font-weight: 700; margin-bottom: 6px; }
+    .odds-line { font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+    .grid3 input { margin-bottom: 0; font-size: 0.82rem; padding: 7px; }
+    .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .grid2 select { margin-bottom: 6px; font-size: 0.8rem; padding: 6px; }
+    button { background: var(--accent); color: #0f172a; border: none; padding: 9px 12px; border-radius: 8px; font-weight: 700; cursor: pointer; width: 100%; font-size: 0.86rem; }
+    .result { margin-top: 10px; padding: 10px; background: #0f172a; border-radius: 8px; font-size: 0.84rem; line-height: 1.5; border-left: 3px solid var(--ok); }
+    .pick { font-size: 0.95rem; font-weight: 800; color: var(--ok); margin-bottom: 4px; }
+    .check-row { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+    .check-row input { width: auto; margin: 0; }
+  </style>
+</head>
+<body>
+
+  <h1>⚡ SportAI Live <span style="font-size:0.75rem;color:var(--muted)" id="todayDate"></span></h1>
+
+  <div class="box">
+    <label>Raccourcis vers vos 7 sources (ouverture manuelle pour relever l'avis)</label>
+    <div class="sources-links">
+      <a href="https://www.sportytrader.com/pronostics/football/" target="_blank" rel="noopener">SportyTrader</a>
+      <a href="https://www.ruedesjoueurs.com/pronostics/foot.html" target="_blank" rel="noopener">RueDesJoueurs</a>
+      <a href="https://dailysportpick.com/fr/" target="_blank" rel="noopener">DailySportPick</a>
+      <a href="https://winflix.net/" target="_blank" rel="noopener">Winflix</a>
+      <a href="https://www.wincomparator.com/fr-fr/pronostics/football/" target="_blank" rel="noopener">Wincomparator</a>
+      <a href="https://eaglepredict.com/fr/" target="_blank" rel="noopener">Eagle Predict</a>
+      <a href="https://www.sospronostics.com/pronostics/football/" target="_blank" rel="noopener">SOS Pronostics</a>
+    </div>
+    <div class="check-row">
+      <input type="checkbox" id="strictMode" checked onchange="refreshView()" />
+      <label for="strictMode" style="margin:0">Mode tranché (pénalise les doubles chances 1N / N2)</label>
+    </div>
+  </div>
+
+  <div class="box">
+    <label>Filtrer une rencontre (équipe, jour, heure)</label>
+    <input type="text" id="searchInput" placeholder="Ex. Sabah, Qarabag, Ittihad, Hilal, Sydney, Ilves..." oninput="refreshView()" />
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-sport="football" onclick="switchSport('football', this)">⚽ Foot</div>
+    <div class="tab" data-sport="basketball" onclick="switchSport('basketball', this)">🏀 Basket</div>
+    <div class="tab" data-sport="hockey" onclick="switchSport('hockey', this)">🏒 Hockey</div>
+  </div>
+
+  <div class="status" id="status"></div>
+  <div id="matchesList"></div>
+
+  <script>
+    const TODAY = new Date().toISOString().split('T')[0];
+    document.getElementById('todayDate').textContent = TODAY;
+
+    const SOURCES = [
+      { key: 'sportytrader', name: 'SportyTrader', weight: 1.2 },
+      { key: 'rdj', name: 'RueDesJoueurs', weight: 1.2 },
+      { key: 'wincomparator', name: 'Wincomparator', weight: 1.2 },
+      { key: 'sos', name: 'SOS Pronostics', weight: 1.0 },
+      { key: 'dailysportpick', name: 'DailySportPick', weight: 0.9 },
+      { key: 'eagle', name: 'Eagle Predict', weight: 0.9 },
+      { key: 'winflix', name: 'Winflix', weight: 0.7 }
+    ];
+
+    const MATCHES = [
+      { id: 'f1', sport: 'football', league: 'ParionsSport • Jeu 17/12', home: 'Sabah FK', away: 'Sumgayit FK', time: '11h55', odds: [1.15, 6.00, 9.00] },
+      { id: 'f2', sport: 'football', league: 'ParionsSport • Jeu 17/12', home: 'FC Qarabag', away: 'FK Kapaz', time: '15h25', odds: [1.20, 5.20, 8.40] },
+      { id: 'f3', sport: 'football', league: 'ParionsSport • Jeu 17/12', home: 'Al Riyadh', away: 'Al Ittihad FC', time: '15h40', odds: [4.85, 4.10, 1.41] },
+      { id: 'f4', sport: 'football', league: 'ParionsSport • Jeu 17/12', home: 'Al Hilal', away: 'Abha', time: '16h55', odds: [1.03, 7.60, 16.0] },
+      { id: 'f5', sport: 'football', league: 'ParionsSport • Ven 18/12', home: 'Nice', away: 'Toulouse', time: '17h55', odds: [1.98, 3.50, 2.95] },
+      { id: 'f6', sport: 'football', league: 'ParionsSport • Ven 18/12', home: 'Lecce', away: 'Inter Milan', time: '20h40', odds: [8.10, 5.80, 1.23] },
+      { id: 'f7', sport: 'football', league: 'ParionsSport • Sam 19/12', home: 'Liverpool', away: 'Tottenham', time: '18h25', odds: [1.76, 3.60, 3.80] },
+      { id: 'b1', sport: 'basketball', league: 'ParionsSport • Jeu 17/12', home: 'Sydney', away: 'Cairns', time: '09h25', odds: [1.18, 18.0, 3.95] },
+      { id: 'b2', sport: 'basketball', league: 'ParionsSport • Jeu 17/12', home: 'Asvel', away: 'BC Dubai', time: '19h55', odds: [3.35, 15.0, 1.30] },
+      { id: 'h1', sport: 'hockey', league: 'ParionsSport • Jeu 17/12', home: 'Ilves', away: 'Kookoo', time: '17h25', odds: [1.21, 4.60, 6.30] },
+      { id: 'h2', sport: 'hockey', league: 'ParionsSport • Jeu 17/12', home: 'BOS Bruins', away: 'STL Blues', time: '23h55', odds: [2.15, 3.90, 2.60] }
+    ];
+
+    let currentSport = 'football';
+    let savedVotes = JSON.parse(localStorage.getItem('sportai_votes_v1') || '{}');
+
+    function norm(s) {
+      return (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    }
+
+    function switchSport(sport, el) {
+      currentSport = sport;
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      el.classList.add('active');
+      refreshView();
+    }
+
+    function setVote(matchId, sourceKey, val) {
+      if (!savedVotes[matchId]) savedVotes[matchId] = {};
+      savedVotes[matchId][sourceKey] = val;
+      localStorage.setItem('sportai_votes_v1', JSON.stringify(savedVotes));
+    }
+
+    function computeConsensus(match, c1, cN, c2) {
+      const strict = document.getElementById('strictMode').checked;
+      const votes = savedVotes[match.id] || {};
+      const scores = { '1': 0, 'N': 0, '2': 0 };
+      let count = 0;
+
+      SOURCES.forEach(src => {
+        const v = votes[src.key];
+        if (!v) return;
+        count++;
+        if (v === '1' || v === 'N' || v === '2') {
+          scores[v] += src.weight;
+        } else if (v === '1N') {
+          const factor = strict ? 0.4 : 0.7;
+          scores['1'] += src.weight * factor;
+          scores['N'] += src.weight * (factor * 0.5);
+        } else if (v === 'N2') {
+          const factor = strict ? 0.4 : 0.7;
+          scores['2'] += src.weight * factor;
+          scores['N'] += src.weight * (factor * 0.5);
+        }
+      });
+
+      // Complément par cotes implicites normalisées (poids léger de départage)
+      const r1 = c1 > 1 ? 1 / c1 : 0;
+      const rN = cN > 1 ? 1 / cN : 0;
+      const r2 = c2 > 1 ? 1 / c2 : 0;
+      const sum = r1 + rN + r2;
+      if (sum > 0) {
+        scores['1'] += (r1 / sum) * 1.5;
+        scores['N'] += (rN / sum) * 1.5;
+        scores['2'] += (r2 / sum) * 1.5;
+      }
+
+      const total = scores['1'] + scores['N'] + scores['2'] || 1;
+      const p1 = (scores['1'] / total) * 100;
+      const pN = (scores['N'] / total) * 100;
+      const p2 = (scores['2'] / total) * 100;
+
+      const bestKey = p1 >= p2 && p1 >= pN ? '1' : (p2 >= p1 && p2 >= pN ? '2' : 'N');
+      const label = bestKey === '1' ? `Victoire ${match.home} (1)` : (bestKey === '2' ? `Victoire ${match.away} (2)` : `Match nul (N)`);
+      const bestPct = Math.max(p1, p2, pN);
+
+      return {
+        label,
+        count,
+        p1: p1.toFixed(1),
+        pN: pN.toFixed(1),
+        p2: p2.toFixed(1),
+        confidence: bestPct >= 58 ? 'Élevée' : (bestPct >= 44 ? 'Modérée' : 'Serrée')
+      };
+    }
+
+    function refreshView() {
+      const q = norm(document.getElementById('searchInput').value);
+      const list = document.getElementById('matchesList');
+      const items = MATCHES.filter(m => m.sport === currentSport && (!q || norm(`${m.home} ${m.away} ${m.league} ${m.time}`).includes(q)));
+      document.getElementById('status').textContent = `${items.length} rencontre(s) (${currentSport}).`;
+      list.innerHTML = '';
+
+      items.forEach(m => {
+        const votes = savedVotes[m.id] || {};
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          <div class="league"><span>${m.league}</span><span>${m.time}</span></div>
+          <div class="teams">${m.home} vs ${m.away}</div>
+          <div class="odds-line">Cotes 1 / N / 2 :</div>
+          <div class="grid3">
+            <input type="number" step="0.01" class="c1" value="${m.odds?.[0] ?? ''}" />
+            <input type="number" step="0.01" class="cN" value="${m.odds?.[1] ?? ''}" />
+            <input type="number" step="0.01" class="c2" value="${m.odds?.[2] ?? ''}" />
+          </div>
+          <div class="grid2">
+            ${SOURCES.map(s => `
+              <div>
+                <label>${s.name} (×${s.weight})</label>
+                <select onchange="setVote('${m.id}','${s.key}',this.value)">
+                  <option value="">—</option>
+                  <option value="1" ${votes[s.key]==='1'?'selected':''}>1 (${m.home})</option>
+                  <option value="N" ${votes[s.key]==='N'?'selected':''}>N (Nul)</option>
+                  <option value="2" ${votes[s.key]==='2'?'selected':''}>2 (${m.away})</option>
+                  <option value="1N" ${votes[s.key]==='1N'?'selected':''}>1N (double chance)</option>
+                  <option value="N2" ${votes[s.key]==='N2'?'selected':''}>N2 (double chance)</option>
+                </select>
+              </div>
+            `).join('')}
+          </div>
+          <button onclick='runConsensus(this, ${JSON.stringify(m).replace(/'/g, "&apos;")})'>
+            Calculer le meilleur pronostic
+          </button>
+          <div class="slot"></div>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function runConsensus(btn, match) {
+      const card = btn.closest('.card');
+      const c1 = parseFloat(card.querySelector('.c1').value);
+      const cN = parseFloat(card.querySelector('.cN').value);
+      const c2 = parseFloat(card.querySelector('.c2').value);
+      const res = computeConsensus(match, c1, cN, c2);
+      btn.nextElementSibling.innerHTML = `
+        <div class="result">
+          <div class="pick">➜ Meilleur pronostic : ${res.label}</div>
+          <div>Sources saisies : <b>${res.count}/7</b> • Confiance : <b>${res.confidence}</b></div>
+          <div>Score pondéré : 1 = <b>${res.p1}%</b> | N = <b>${res.pN}%</b> | 2 = <b>${res.p2}%</b></div>
+        </div>`;
+    }
+
+    refreshView();
+  </script>
+</body>
+</html>
